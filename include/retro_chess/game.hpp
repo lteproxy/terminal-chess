@@ -48,6 +48,7 @@ public:
     void restart();
     bool claim_draw(const std::string& announced_move, std::string& message);
     GameView view() const;
+    std::vector<int> legal_destinations(int from_square) const;
     std::string board_text() const;
     std::string moves_text() const;
     std::string status_text() const;

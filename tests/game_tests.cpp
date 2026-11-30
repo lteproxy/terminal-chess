@@ -1,5 +1,6 @@
 #include "retro_chess/commands.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
@@ -22,11 +23,16 @@ void test_opening_and_input_formats() {
     chess::Movelist legal;
     chess::movegen::legalmoves(legal, chess::Board{});
     require(legal.size() == 20, "the initial position should have twenty legal moves");
+    const auto e2_destinations = game.legal_destinations(12);
+    require(e2_destinations.size() == 2 && std::find(e2_destinations.begin(), e2_destinations.end(), 20) != e2_destinations.end() &&
+                std::find(e2_destinations.begin(), e2_destinations.end(), 28) != e2_destinations.end(),
+            "the gui should receive both legal opening pawn destinations from the rules state");
+    require(game.legal_destinations(52).empty(), "the gui should not offer moves for the other side");
 
     play(game, "e3");
-    require(!game.view().white_to_move, "san input should pass the turn to black");
+    require(!game.view().white_to_move, "SAN input should pass the turn to black");
     play(game, "e7e5");
-    require(game.view().white_to_move, "uci input should pass the turn to white");
+    require(game.view().white_to_move, "UCI input should pass the turn to white");
     require(game.view().history.size() == 2, "both move formats should be recorded");
     require(game.view().history[1].san == "e5", "uci moves should be stored in san");
 }
@@ -85,11 +91,11 @@ void test_checkmate_and_stalemate() {
     require(!mate.claim_draw("Qh4#", claim_message), "a mating announced move must not be accepted as a draw claim");
     play(mate, "Qh4#");
     require(mate.view().outcome == retro_chess::Outcome::black_wins, "fool's mate should end in a black win");
-    require(mate.status_text().find("schachmatt") != std::string::npos, "mate status should be visible");
+    require(mate.status_text().find("checkmate") != std::string::npos, "mate status should be visible");
 
     retro_chess::GameSession stalemate("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1");
     require(stalemate.view().outcome == retro_chess::Outcome::draw, "a stalemate position should be a draw");
-    require(stalemate.status_text() == "patt", "stalemate should have a clear status");
+    require(stalemate.status_text() == "stalemate", "stalemate should have a clear status");
 }
 
 void repeat_knights(retro_chess::GameSession& game, int times) {
@@ -112,7 +118,7 @@ void test_claimable_and_automatic_draws() {
     retro_chess::GameSession fivefold;
     repeat_knights(fivefold, 4);
     require(fivefold.view().outcome == retro_chess::Outcome::draw, "the fifth occurrence should end the game automatically");
-    require(fivefold.status_text().find("fünffache") != std::string::npos, "automatic repetition draw should be named");
+    require(fivefold.status_text().find("fivefold") != std::string::npos, "automatic repetition draw should be named");
 
     retro_chess::GameSession fifty("7k/8/8/8/8/8/8/KR6 w - - 99 1");
     require(!fifty.view().can_claim_draw, "a position at 99 halfmoves should need an announced move before it can be claimed");
@@ -133,7 +139,7 @@ void test_commands_restart_undo_and_view_sync() {
     retro_chess::GameSession game;
     retro_chess::CommandProcessor commands(game);
     auto result = commands.execute("e4");
-    require(result.changed && result.output.find("gespielt") != std::string::npos, "terminal moves should use the shared game session");
+    require(result.changed && result.output.find("played") != std::string::npos, "terminal moves should use the shared game session");
     require(game.view().pieces[28] == 'P' && !game.view().white_to_move, "the gui view should immediately reflect terminal input");
     require(commands.execute("moves").output.find("e4") != std::string::npos, "moves should show the move history");
     require(commands.execute("undo").changed, "the undo command should work");

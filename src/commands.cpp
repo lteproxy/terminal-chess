@@ -46,10 +46,10 @@ CommandResult CommandProcessor::execute(const std::string& input) {
     }
     if (command == "restart") {
         game_.restart();
-        return {CommandAction::none, "neue partie gestartet.", true};
+        return {CommandAction::none, "new game started.", true};
     }
     if (command == "quit" || command == "exit") {
-        return {CommandAction::quit, "spiel wird beendet.", false};
+        return {CommandAction::quit, "closing the game.", false};
     }
     if (command == "claim") {
         const bool changed = game_.claim_draw(argument, message);
@@ -60,9 +60,9 @@ CommandResult CommandProcessor::execute(const std::string& input) {
 }
 
 std::string help_text() {
-    return "züge: SAN wie e4 oder Nf3. UCI wie e2e4.\n"
-           "befehle: help. board. moves. history. undo. restart. fen. status. claim. quit.\n"
-           "claim kann ein remis beanspruchen. claim <zug> prüft einen angekündigten zug.";
+    return "moves: SAN such as e4 or Nf3. UCI such as e2e4.\n"
+           "commands: help. board. moves. history. undo. restart. fen. status. claim. quit.\n"
+           "claim tries to claim a draw. claim <move> checks an announced move.";
 }
 
 }

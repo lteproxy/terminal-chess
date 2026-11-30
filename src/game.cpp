@@ -42,12 +42,12 @@ bool GameSession::parse_move(const std::string& notation, chess::Move& move, std
             move = chess::uci::parseSan(board_, notation);
         }
     } catch (const std::exception&) {
-        error = "das sieht nicht nach einem gültigen zug aus. nutze SAN wie Nf3 oder UCI wie g1f3.";
+        error = "that does not look like a valid move. try SAN such as Nf3 or UCI such as g1f3.";
         return false;
     }
 
     if (move == chess::Move::NO_MOVE || !board_.isLegal(move)) {
-        error = "dieser zug ist in der aktuellen stellung nicht erlaubt.";
+        error = "that move is not legal in this position.";
         return false;
     }
 
@@ -56,7 +56,7 @@ bool GameSession::parse_move(const std::string& notation, chess::Move& move, std
 
 bool GameSession::play(const std::string& notation, std::string& message) {
     if (outcome_ != Outcome::playing) {
-        message = "das spiel ist vorbei. nutze restart für eine neue partie.";
+        message = "the game is over. use restart to start a new one.";
         return false;
     }
 
@@ -81,13 +81,13 @@ bool GameSession::play(const std::string& notation, std::string& message) {
     }
 
     update_outcome();
-    message = "zug " + san + " gespielt.";
+    message = "played " + san + ".";
     return true;
 }
 
 bool GameSession::undo(std::string& message) {
     if (history_.empty()) {
-        message = "es gibt keinen zug zum zurücknehmen.";
+        message = "there is no move to undo.";
         return false;
     }
 
@@ -101,7 +101,7 @@ bool GameSession::undo(std::string& message) {
 
     clear_result();
     update_outcome();
-    message = "letzten zug zurückgenommen.";
+    message = "undid the last move.";
     return true;
 }
 
@@ -115,7 +115,7 @@ void GameSession::restart() {
 
 bool GameSession::claim_draw(const std::string& announced_move, std::string& message) {
     if (outcome_ != Outcome::playing) {
-        message = "das spiel ist bereits vorbei.";
+        message = "the game is already over.";
         return false;
     }
 
@@ -127,7 +127,7 @@ bool GameSession::claim_draw(const std::string& announced_move, std::string& mes
         chess::Movelist legal_moves;
         chess::movegen::legalmoves(legal_moves, candidate);
         if (legal_moves.empty() && candidate.inCheck()) {
-            message = "der angekündigte zug wäre schachmatt und kann kein remis beanspruchen.";
+            message = "that move would be checkmate. it cannot be used to claim a draw.";
             return false;
         }
     }
@@ -135,12 +135,12 @@ bool GameSession::claim_draw(const std::string& announced_move, std::string& mes
     const bool repetition = candidate.isRepetition(2);
     const bool fifty_moves = candidate.halfMoveClock() >= 100;
     if (!repetition && !fifty_moves) {
-        message = "ein remis kann in dieser stellung nicht beansprucht werden.";
+        message = "a draw cannot be claimed in this position.";
         return false;
     }
 
     outcome_ = Outcome::draw;
-    result_reason_ = repetition ? "remis durch dreifache stellungswiederholung" : "remis nach der 50-züge-regel";
+    result_reason_ = repetition ? "draw by threefold repetition" : "draw by the 50 move rule";
     message = result_reason_ + ".";
     return true;
 }
@@ -156,23 +156,23 @@ void GameSession::update_outcome() {
     if (legal_moves.empty()) {
         if (board_.inCheck()) {
             outcome_ = board_.sideToMove() == chess::Color::WHITE ? Outcome::black_wins : Outcome::white_wins;
-            result_reason_ = "schachmatt";
+            result_reason_ = "checkmate";
         } else {
             outcome_ = Outcome::draw;
-            result_reason_ = "patt";
+            result_reason_ = "stalemate";
         }
         return;
     }
 
     if (board_.isInsufficientMaterial()) {
         outcome_ = Outcome::draw;
-        result_reason_ = "remis durch unzureichendes material";
+        result_reason_ = "draw by insufficient material";
     } else if (board_.isRepetition(4)) {
         outcome_ = Outcome::draw;
-        result_reason_ = "remis durch fünffache stellungswiederholung";
+        result_reason_ = "draw by fivefold repetition";
     } else if (board_.halfMoveClock() >= 150) {
         outcome_ = Outcome::draw;
-        result_reason_ = "remis nach der 75-züge-regel";
+        result_reason_ = "draw by the 75 move rule";
     }
 }
 
@@ -195,6 +195,24 @@ GameView GameSession::view() const {
     return result;
 }
 
+std::vector<int> GameSession::legal_destinations(int from_square) const {
+    if (!chess::Square::is_valid_sq(from_square)) return {};
+    const chess::Square from(from_square);
+    const auto piece = board_.at(from);
+    if (piece == chess::Piece::NONE || piece.color() != board_.sideToMove()) return {};
+
+    chess::Movelist legal_moves;
+    chess::movegen::legalmoves(legal_moves, board_);
+    std::vector<int> destinations;
+    for (const auto& move : legal_moves) {
+        if (move.from() == from &&
+            std::find(destinations.begin(), destinations.end(), move.to().index()) == destinations.end()) {
+            destinations.push_back(move.to().index());
+        }
+    }
+    return destinations;
+}
+
 std::string GameSession::board_text() const {
     std::ostringstream output;
     for (int rank = 7; rank >= 0; --rank) {
@@ -209,7 +227,7 @@ std::string GameSession::board_text() const {
 }
 
 std::string GameSession::moves_text() const {
-    if (history_.empty()) return "bisher keine züge.";
+    if (history_.empty()) return "no moves yet.";
     std::ostringstream output;
     for (std::size_t i = 0; i < history_.size(); ++i) {
         if (i % 2 == 0) output << i / 2 + 1 << ". ";
@@ -220,11 +238,11 @@ std::string GameSession::moves_text() const {
 }
 
 std::string GameSession::status_text() const {
-    if (outcome_ == Outcome::white_wins) return "weiß gewinnt durch " + result_reason_;
-    if (outcome_ == Outcome::black_wins) return "schwarz gewinnt durch " + result_reason_;
+    if (outcome_ == Outcome::white_wins) return "white wins by " + result_reason_;
+    if (outcome_ == Outcome::black_wins) return "black wins by " + result_reason_;
     if (outcome_ == Outcome::draw) return result_reason_;
-    std::string status = board_.sideToMove() == chess::Color::WHITE ? "weiß ist am zug" : "schwarz ist am zug";
-    if (board_.inCheck()) status += " und steht im schach";
+    std::string status = board_.sideToMove() == chess::Color::WHITE ? "white to move" : "black to move";
+    if (board_.inCheck()) status += " and in check";
     return status;
 }
 

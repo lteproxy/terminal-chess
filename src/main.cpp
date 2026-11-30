@@ -7,13 +7,13 @@
 namespace {
 
 void print_prompt(const retro_chess::GameView& view) {
-    std::cout << "zug " << view.fullmove_number << " | "
-              << (view.white_to_move ? "weiß" : "schwarz") << " am zug > " << std::flush;
+    std::cout << "move " << view.fullmove_number << " | "
+              << (view.white_to_move ? "white" : "black") << " to move > " << std::flush;
 }
 
 int run_terminal(retro_chess::GameSession& game) {
     retro_chess::CommandProcessor commands(game);
-    std::cout << "terminal chess. gib züge oder help ein.\n";
+    std::cout << "terminal chess. enter a move or type help.\n";
     std::cout << retro_chess::help_text() << '\n';
     std::string line;
     print_prompt(game.view());
@@ -36,10 +36,10 @@ int main(int argc, char** argv) {
         if (argument == "--terminal-only") {
             terminal_only = true;
         } else if (argument == "--help" || argument == "-h") {
-            std::cout << "nutzung: terminal-chess [--terminal-only]\n";
+            std::cout << "usage: terminal-chess [--terminal-only]\n";
             return 0;
         } else {
-            std::cerr << "unbekannte option: " << argument << '\n';
+            std::cerr << "unknown option: " << argument << '\n';
             return 2;
         }
     }
@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
         retro_chess::GameSession game;
         return terminal_only ? run_terminal(game) : retro_chess::run_gui(game);
     } catch (const std::exception& error) {
-        std::cerr << "spiel konnte nicht starten: " << error.what() << '\n';
+        std::cerr << "could not start the game: " << error.what() << '\n';
         return 1;
     }
 }
